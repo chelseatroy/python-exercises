@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>What We Learned</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221%22 y=%221%22 width=%2214%22 height=%224%22 rx=%221%22 fill=%22%23E64980%22/%3E%3Crect x=%221%22 y=%226%22 width=%2214%22 height=%224%22 rx=%221%22 fill=%22%2312B886%22/%3E%3Crect x=%221%22 y=%2211%22 width=%2214%22 height=%224%22 rx=%221%22 fill=%22%23F59F00%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One+SC&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+  /* Layout: nine sessions across, three layers of Python down (the code you write, the interpreter
+     running it, the memory underneath). On narrow screens the axes swap: sessions run down the page. */
+  :root {
+    --paper: #FFF8EE;
+    --card: #FFFFFF;
+    --ink: #1D1530;
+    --muted: #6B6380;
+    --rule: #EADFCF;
+    --code: #E64980;       /* the code you write */
+    --code-soft: #FFDEEB;
+    --vm: #12B886;         /* the interpreter */
+    --vm-soft: #C3FAE8;
+    --mem: #F59F00;        /* memory and bits */
+    --mem-soft: #FFEC99;
+    --thread: #7048E8;     /* what we built together */
+    --thread-soft: #E5DBFF;
+    --display: "Bowlby One SC", "Arial Black", Impact, sans-serif;
+    --body: "IBM Plex Sans", -apple-system, system-ui, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #15111F; --card: #1F1A2C; --ink: #F3EEFF; --muted: #A79FBD; --rule: #342C47;
+      --code: #FF6FA3; --code-soft: #4A1D33; --vm: #38D9A9; --vm-soft: #0F3D31;
+      --mem: #FFC035; --mem-soft: #45360A; --thread: #9775FA; --thread-soft: #2E2350;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #15111F; --card: #1F1A2C; --ink: #F3EEFF; --muted: #A79FBD; --rule: #342C47;
+    --code: #FF6FA3; --code-soft: #4A1D33; --vm: #38D9A9; --vm-soft: #0F3D31;
+    --mem: #FFC035; --mem-soft: #45360A; --thread: #9775FA; --thread-soft: #2E2350;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--body); }
+  .page {
+    max-width: 1180px; margin: 0 auto; display: grid; gap: 32px;
+    padding-block: 28px 64px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page > * { min-width: 0; }
+  h1 { font: 400 clamp(2.2rem, 7vw, 4rem)/0.95 var(--display); margin: 0; }
+  h1 .c { color: var(--code); } h1 .v { color: var(--vm); } h1 .m { color: var(--mem); }
+  h2 { font: 400 clamp(1.4rem, 4vw, 2rem)/1 var(--display); margin: 0; }
+  p { margin: 0; }
+  a { color: inherit; }
+
+  /* ---------- the map ---------- */
+  .map {
+    --cols: 9;
+    display: grid;
+    grid-template-columns: 8.6rem repeat(var(--cols), minmax(0, 1fr));
+    grid-template-rows: auto auto auto repeat(3, auto);
+    gap: 6px;
+    background: var(--card); border: 2px solid var(--rule); border-radius: 18px; padding: 14px;
+  }
+  .corner { grid-row: 1; grid-column: 1; }
+  .sess {
+    grid-row: 1; grid-column: calc(var(--s) + 1);
+    font: 400 1.5rem/1 var(--display); text-align: center; color: var(--ink);
+    display: grid; place-items: center; padding: 6px 0;
+  }
+  .sess small { display: block; font: 600 0.62rem/1 var(--body); letter-spacing: 0.08em; color: var(--muted); }
+  .layer {
+    grid-column: 1; grid-row: calc(var(--b) + 3);
+    border-radius: 12px; padding: 10px; display: grid; align-content: center; gap: 2px;
+    font: 600 0.78rem/1.2 var(--body); color: #fff;
+  }
+  .layer b { font: 400 1rem/1 var(--display); }
+  .layer.code { background: var(--code); } .layer.vm { background: var(--vm); } .layer.mem { background: var(--mem); color: #2B1A00; }
+  .band { grid-column: 2 / -1; grid-row: calc(var(--b) + 3); border-radius: 12px; z-index: 0; }
+  .band.code { background: var(--code-soft); } .band.vm { background: var(--vm-soft); } .band.mem { background: var(--mem-soft); }
+  .cell {
+    grid-column: calc(var(--s) + 1); grid-row: calc(var(--b) + 3);
+    z-index: 1; display: flex; flex-direction: column; gap: 5px; padding: 6px 3px; min-height: 64px; justify-content: center;
+  }
+  .chip {
+    display: block; text-decoration: none; text-align: center;
+    background: var(--card); color: var(--ink);
+    border: 2px solid var(--edge); border-radius: 10px; padding: 5px 4px;
+    font: 600 0.74rem/1.15 var(--body);
+    box-shadow: 0 2px 0 var(--edge);
+    transition: transform .15s ease;
+  }
+  a.chip:hover, a.chip:focus-visible { transform: translateY(-2px) rotate(-1deg); outline: none; }
+  a.chip::after { content: " ↗"; color: var(--edge); }
+  .code .chip, .chip.code { --edge: var(--code); }
+  .vm .chip, .chip.vm { --edge: var(--vm); }
+  .mem .chip, .chip.mem { --edge: var(--mem); }
+
+  /* what we built together: ribbons in their own row */
+  .builtrow { grid-column: 1; grid-row: 2 / 4; font: 600 0.72rem/1.2 var(--body); color: var(--thread); display: grid; align-content: center; padding: 0 4px; }
+  .ribbon {
+    grid-row: calc(var(--r) + 1); grid-column: calc(var(--from) + 1) / calc(var(--to) + 2);
+    background: var(--thread); color: #fff; border-radius: 999px;
+    font: 600 0.75rem/1 var(--mono); padding: 7px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    display: flex; align-items: center; gap: 8px; z-index: 1;
+  }
+  .ribbon::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #fff; flex: none; }
+
+  /* narrow: sessions run down the page, layers across */
+  @media (max-width: 760px) {
+    .map { grid-template-columns: 2.4rem 1.3rem 1.3rem repeat(3, minmax(0, 1fr)); grid-template-rows: auto repeat(9, auto); padding: 10px; }
+    .corner { grid-row: 1; grid-column: 1 / 4; }
+    .sess { grid-row: calc(var(--s) + 1); grid-column: 1; font-size: 1.2rem; }
+    .sess small { font-size: 0.5rem; letter-spacing: 0.02em; }
+    .layer { grid-row: 1; grid-column: calc(var(--b) + 3); padding: 8px 6px; font-size: 0.68rem; text-align: center; }
+    .layer b { font: 600 0.72rem/1.15 var(--body); }
+    .band { grid-row: 2 / -1; grid-column: calc(var(--b) + 3); }
+    .cell { grid-row: calc(var(--s) + 1); grid-column: calc(var(--b) + 3); min-height: 0; padding: 4px 2px; }
+    .chip { font-size: 0.68rem; padding: 4px 3px; }
+    .builtrow { display: none; }
+    .ribbon {
+      grid-column: calc(var(--r) + 1); grid-row: calc(var(--from) + 1) / calc(var(--to) + 2);
+      writing-mode: vertical-rl; padding: 10px 4px; font-size: 0.62rem; justify-content: flex-start; border-radius: 999px;
+    }
+  }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.85rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+
+  /* ---------- the three lessons ---------- */
+  .lessons { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+  .lesson {
+    background: var(--card); border: 2px solid var(--rule); border-radius: 18px; padding: 18px;
+    display: grid; gap: 12px; align-content: start; position: relative; overflow: hidden;
+  }
+  .lesson .num { font: 400 3.4rem/0.8 var(--display); color: var(--accent); }
+  .lesson h3 { font: 400 1.25rem/1.05 var(--display); margin: 0; }
+  .lesson svg { width: 100%; height: auto; display: block; }
+  .lesson .seen { display: flex; flex-wrap: wrap; gap: 5px; }
+  .lesson .seen .chip { font-size: 0.7rem; padding: 3px 7px; box-shadow: none; }
+  .lesson .seen .chip b { font-family: var(--display); font-weight: 400; margin-right: 4px; }
+  .l1 { --accent: var(--code); } .l2 { --accent: var(--vm); } .l3 { --accent: var(--mem); }
+  .svgtext { font: 600 13px var(--body); fill: var(--ink); }
+  .svgmono { font: 600 13px var(--mono); fill: var(--ink); }
+  .svgsmall { font: 600 11px var(--body); fill: var(--muted); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <header style="display:grid; gap:12px">
+    <h1>What we <span class="c">did</span> <span class="v">this</span> <span class="m">quarter</span></h1>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--code)"></i>the code you write</span>
+      <span><i style="background:var(--vm)"></i>the interpreter running it</span>
+      <span><i style="background:var(--mem)"></i>the memory underneath</span>
+      <span><i style="background:var(--thread)"></i>what we built together</span>
+    </div>
+  </header>
+
+  <section aria-label="Map of the nine sessions">
+    <p class="sr">Each session, and which layer of Python it dug into. The code you write: Session 2, a world without classes; Session 4, a test framework and decorators; Session 5, object-oriented versus functional and the DataFrame's API; Session 6, append; Session 7, dunder methods and syntactic sugar; Session 9, refactoring. The interpreter: Session 3, parsers; Session 6, bytecode; Session 7, the stack machine; Session 8, the GIL and threads versus processes. The memory underneath: Session 1, floats in binary and integer interning; Session 2, dicts as hash tables; Session 3, list resizing and caching; Session 8, reference counting, garbage collection and arenas; Session 9, rows versus columns. We built phoenix_test in Sessions 4 and 5, and the phoenixcel DataFrame from Session 5 through Session 9.</p>
+    <div class="map" aria-hidden="true">
+      <div class="corner"></div>
+      <div class="sess" style="--s:1">1<small>FLOATS</small></div>
+      <div class="sess" style="--s:2">2<small>DICTS</small></div>
+      <div class="sess" style="--s:3">3<small>LISTS</small></div>
+      <div class="sess" style="--s:4">4<small>TESTS</small></div>
+      <div class="sess" style="--s:5">5<small>APIS</small></div>
+      <div class="sess" style="--s:6">6<small>BYTECODE</small></div>
+      <div class="sess" style="--s:7">7<small>SUGAR</small></div>
+      <div class="sess" style="--s:8">8<small>MEMORY</small></div>
+      <div class="sess" style="--s:9">9<small>REFACTOR</small></div>
+
+      <div class="builtrow">built together</div>
+      <div class="ribbon" style="--from:4; --to:5; --r:1">phoenix_test</div>
+      <div class="ribbon" style="--from:5; --to:9; --r:2">phoenixcel DataFrame</div>
+
+      <div class="layer code" style="--b:1"><b>your code</b></div>
+      <div class="layer vm" style="--b:2"><b>the interpreter</b></div>
+      <div class="layer mem" style="--b:3"><b>memory</b></div>
+      <div class="band code" style="--b:1"></div>
+      <div class="band vm" style="--b:2"></div>
+      <div class="band mem" style="--b:3"></div>
+
+      <!-- the code you write -->
+      <div class="cell code" style="--s:2; --b:1"><a class="chip" href="../s2_world_without_classes/s2_world_without_classes.html">world without classes</a></div>
+      <div class="cell code" style="--s:4; --b:1"><span class="chip">test runner</span><span class="chip">decorators &amp; mocks</span></div>
+      <div class="cell code" style="--s:5; --b:1"><span class="chip">OOP vs functional</span><span class="chip">fluent API</span></div>
+      <div class="cell code" style="--s:6; --b:1"><span class="chip">append</span></div>
+      <div class="cell code" style="--s:7; --b:1"><a class="chip" href="../s7_dunder_bingo/s7_dunder_bingo.html">dunder bingo</a><span class="chip">| vs |=</span></div>
+      <div class="cell code" style="--s:9; --b:1"><span class="chip">refactoring</span><span class="chip">context managers</span></div>
+
+      <!-- the interpreter -->
+      <div class="cell vm" style="--s:3; --b:2"><span class="chip">parsers</span></div>
+      <div class="cell vm" style="--s:6; --b:2"><a class="chip" href="../s6_bytecode/s6_bytecode.html">stack machine</a></div>
+      <div class="cell vm" style="--s:7; --b:2"><span class="chip">dis, again</span></div>
+      <div class="cell vm" style="--s:8; --b:2"><a class="chip" href="../s8_lost_updates/s8_lost_updates.html">lost updates</a><a class="chip" href="../s8_concurrency/s8_concurrency.html">threads vs processes</a></div>
+      <div class="cell vm" style="--s:9; --b:2"><span class="chip">asyncio</span></div>
+
+      <!-- the memory underneath -->
+      <div class="cell mem" style="--s:1; --b:3"><a class="chip" href="../s1_binary_envelopes/s1_binary_envelopes.html">floats in binary</a><span class="chip">interning</span></div>
+      <div class="cell mem" style="--s:2; --b:3"><a class="chip" href="../s2_hash_ring/s2_hash_ring.html">hash ring</a><a class="chip" href="../s2_load_factor/s2_load_factor.html">load factor</a></div>
+      <div class="cell mem" style="--s:3; --b:3"><a class="chip" href="../s3_list_resize/s3_list_resize.html">growing list</a><span class="chip">caching</span></div>
+      <div class="cell mem" style="--s:8; --b:3"><a class="chip" href="../s8_memory/s8_memory.html">refcounts &amp; arenas</a></div>
+      <div class="cell mem" style="--s:9; --b:3"><span class="chip">rows vs columns</span></div>
+    </div>
+  </section>
+
+  <section style="display:grid; gap:16px" aria-labelledby="lessons">
+    <h2 id="lessons">Three lessons</h2>
+    <div class="lessons">
+
+      <article class="lesson l1">
+        <div class="num">1</div>
+        <h3>Every interface leaks its implementation.</h3>
+        <svg viewBox="0 0 300 120" role="img" aria-label="The interface, 0.1 plus 0.2, has a crack in it. Drops leak through to the implementation underneath, where the answer is 0.30000000000000004.">
+          <rect x="20" y="6" width="260" height="36" rx="9" fill="var(--code-soft)" stroke="var(--code)" stroke-width="2"/>
+          <text x="150" y="29" text-anchor="middle" class="svgmono" style="font-size:15px">0.1 + 0.2</text>
+          <path d="M138 42 L143 37 L147 41 L152 35 L157 40 L162 42" fill="var(--paper)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M146 48 C152 56 151 62 146 62 C141 62 140 56 146 48 Z" fill="var(--mem)"/>
+          <path d="M156 58 C161 65 160 70 156 70 C152 70 151 65 156 58 Z" fill="var(--mem)"/>
+          <path d="M149 66 C153 72 152 76 149 76 C146 76 145 72 149 66 Z" fill="var(--mem)"/>
+          <rect x="20" y="80" width="260" height="36" rx="9" fill="var(--mem-soft)" stroke="var(--mem)" stroke-width="2"/>
+          <text x="150" y="103" text-anchor="middle" class="svgmono" style="font-size:15px">0.30000000000000004</text>
+        </svg>
+        <div class="seen">
+          <span class="chip mem"><b>1</b>0.1 + 0.2</span>
+          <span class="chip mem"><b>2</b>collisions</span>
+          <span class="chip mem"><b>3</b>append, on average</span>
+          <span class="chip vm"><b>8</b>the GIL</span>
+          <span class="chip code"><b>9</b>shared rows</span>
+        </div>
+      </article>
+
+      <article class="lesson l2">
+        <div class="num">2</div>
+        <h3>Every convenience is a tradeoff someone chose.</h3>
+        <svg viewBox="0 0 300 120" role="img" aria-label="A seesaw with speed on one side and size on the other, balanced on a choice.">
+          <polygon points="150,86 132,112 168,112" fill="var(--vm)"/>
+          <line x1="30" y1="68" x2="270" y2="100" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/>
+          <rect x="40" y="34" width="78" height="34" rx="9" fill="var(--vm-soft)" stroke="var(--vm)" stroke-width="2"/>
+          <text x="79" y="56" text-anchor="middle" class="svgtext">speed</text>
+          <rect x="184" y="54" width="78" height="34" rx="9" fill="var(--mem-soft)" stroke="var(--mem)" stroke-width="2"/>
+          <text x="223" y="76" text-anchor="middle" class="svgtext">size</text>
+          <text x="150" y="22" text-anchor="middle" class="svgsmall">+ simplicity  ·  capability</text>
+        </svg>
+        <div class="seen">
+          <span class="chip mem"><b>2</b>load factor</span>
+          <span class="chip mem"><b>3</b>overallocation</span>
+          <span class="chip vm"><b>8</b>processes</span>
+          <span class="chip mem"><b>9</b>rows vs columns</span>
+        </div>
+      </article>
+
+      <article class="lesson l3">
+        <div class="num">3</div>
+        <h3>You can always look under the hood.</h3>
+        <svg viewBox="0 0 300 120" role="img" aria-label="Three stacked layers, your code, the interpreter, and memory, with a magnifying glass looking through all three.">
+          <rect x="20" y="10" width="200" height="28" rx="8" fill="var(--code-soft)" stroke="var(--code)" stroke-width="2"/>
+          <text x="120" y="29" text-anchor="middle" class="svgmono">a + b</text>
+          <rect x="20" y="46" width="200" height="28" rx="8" fill="var(--vm-soft)" stroke="var(--vm)" stroke-width="2"/>
+          <text x="120" y="65" text-anchor="middle" class="svgmono">BINARY_OP (+)</text>
+          <rect x="20" y="82" width="200" height="28" rx="8" fill="var(--mem-soft)" stroke="var(--mem)" stroke-width="2"/>
+          <text x="120" y="101" text-anchor="middle" class="svgmono">ob_refcnt: 2</text>
+          <circle cx="252" cy="52" r="26" fill="none" stroke="var(--ink)" stroke-width="5"/>
+          <line x1="270" y1="72" x2="292" y2="104" stroke="var(--ink)" stroke-width="7" stroke-linecap="round"/>
+        </svg>
+        <div class="seen">
+          <span class="chip code"><b>4</b>dir()</span>
+          <span class="chip vm"><b>6</b>dis</span>
+          <span class="chip mem"><b>8</b>getrefcount</span>
+          <span class="chip code"><b>9</b>tests as a net</span>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+</main>
+</body>
+</html>
