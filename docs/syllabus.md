@@ -160,7 +160,7 @@ One *example* way to use your leeway would be to get an S—which is a 5 out of 
 
 *Another example way* to use your leeway would be to get an S+ (this is a 6 out of 6\) on all your homeworks, participate fully in class, lose no more than a total of ten points throughout the quarter up until the final exam, and then spend the entire final exam bilious with nerves, turn in absolutely nothing, and walk out a desiccated husk of your former self (-40). Admittedly, this is a somewhat more *aggressive* use of your leeway, but you would still get a B, which is pretty good considering the whole desiccated husk incident.
 
-A C+ or higher is a passing grade in this course, so my points taxonomy chart does not descend beyond that. Points totals below are already rounded and are firm (as in, accumulating 224.5 points does not bump you from a B+ to an A-). 
+A C- or higher is a passing grade in this course, so my points taxonomy chart does not descend beyond that. Points totals below are already rounded and are firm (as in, accumulating 224.5 points does not bump you from a B+ to an A-). 
 
 | Letter grade | Percentage |
 | ----- | ----- |
@@ -173,7 +173,7 @@ A C+ or higher is a passing grade in this course, so my points taxonomy chart do
 | C | 73-76% (minimum 183 points) |
 | C- | 70-72% (minimum 175 points) |
 
-You will notice that the minimum passing mark in this class requires you to earn 175 points, which means you could lose 85 points out of 260 and still pass.
+You will notice that the minimum passing mark in this class requires you to earn 175 points, which means you could lose 85 points out of 260 and still pass. 174.5 points does *not* round up to a passing grade in this class, so if you’re about to cut it this close, please do keep a watchful eye on your points progress and make sure you’re on track to get all 175.
 
 
 <div class="important" markdown="1">
@@ -235,8 +235,8 @@ If something comes up and you need some breathing room in a given week, you may 
 **Each homework is worth six points. The six points correspond with the following marks:**
 
 * 6: S+, which stands for “more than satisfactory.” Excellent work, exceeds my general expectations for this assignment, demonstrates particularly thorough insight or reflection. I’m impressed.   
-* 5: S, which stands for “satisfactory.”Meets my general expectations for this assignment.” You did it all, you did it well, and we’re happy with this effort.   
-* 4: S-, which stands for “somewhat less than satisfactory.” Might meet the *letter of the instructions* for the assignment, but fails to meet my expectations for quality of reflection.  
+* 5: S, which stands for “satisfactory.” Meets my general expectations for this assignment. You did it all, you did it well, and we’re happy with this effort. **Expect to get this most of the time if you do the homework as assigned.**   
+* 4: S-, which stands for “somewhat less than satisfactory.” Might meet the *letter of the instructions* for the assignment, but fails to meet my expectations for quality of completion or reflection.  
 * 3: U, which stands for “unsatisfactory.” Does not meet the *instructions* for the assignment.   
 * 0-2: [Specifications grading](https://teaching.unl.edu/resources/alternative-grading/specification-grading/) doesn’t quite have an equivalent for this, but consider this the range you can expect for incomplete or missing assignments.[^2]
 
@@ -244,12 +244,12 @@ A note on S levels: An S+, or full marks, is “impress me”—it’s not just 
 
 **Regrade Opportunities:** 
 
-[Specifications grading](https://teaching.unl.edu/resources/alternative-grading/specification-grading/) includes *regrade* opportunities so that you receive points for incorporating feedback. Our regrades in this class work like so: 
+[Specifications grading](https://teaching.unl.edu/resources/alternative-grading/specification-grading/) includes *regrade* opportunities so that you receive points for incorporating feedback that your course staff give you. Our regrades in this class work like so: 
 
 * Your original submission has to have been an on time, good faith effort to complete the homework. “Good faith” is subject to course staff discretion and not arguable. Late submissions are not eligible for regrades.  
 * Your homework must have received a grade of a 3 (U) or a 4 (S-) to be eligible for a regrade. An S (5) is plenty good enough: you do not need a regrade for this. Below a 3 does not constitute a good faith effort.  
 * The highest mark a regraded assignment can receive is a 5 (S).  
-* To request a regrade, contact the member of the course staff who graded the assignment for you originally and request one. Please give us a week from your request to get it regraded for you.  
+* To request a regrade, make changes to your work in accordance with your course staff’s feedback on the same PR where you submitted the homework. Then, contact the member of the course staff who graded the assignment for you originally and request one. Please give us a week from your request to get it regraded for you.  
 * Each homework can receive a maximum of one (1) regrade. 
 
 #### Class participation: {#class-participation}
@@ -258,7 +258,7 @@ The class participation grade is designed to support our development of **Invest
 
 ![Pie chart of the three skill sets with all three highlighted](../assets/img/syllabus/image10.png)
 
-Class sessions are mandatory in this course. If you are unable to attend an individual class session, please notify the instructors and course staff ahead of class, and we’ll give you 2 of the 6 participation points for that day (otherwise it’s a zero). There is no way to get full participation credit for a class that you cannot attend, even if you have a legitimate reason.[^3] 
+Class sessions are mandatory in this course, and students are responsible for information shared in class. If you are unable to attend an individual class session, please notify the instructors and course staff ahead of class, and we’ll give you 2 of the 6 participation points for that day (otherwise it’s a zero). There is no way to get full participation credit for a class that you cannot attend, even if you have a legitimate reason.[^3] 
 
 If you can only attend part of a class session, notify the instructors and course staff ahead of class, and tell us whether you’ll be arriving late or leaving early (this helps us sequence the day’s activities). If your chat history for that session definitively evidences that you attended half of the class or more in a contiguous block, and you submit an on-time STS (see the scores below), you will receive 3 of the 6 participation points for that day. 
 
@@ -351,6 +351,7 @@ You will construct a presentation that fulfills the following requirements, pres
   * 10 minutes in length, hard maximum, recorded and uploaded at 1x speed. If it’s *less* than this, that is okay, as long as it fulfills the content requirements (3).   
     * I know I’ve labeled this 3 points, but if the content is *wildly* over 10 minutes (like it’s 25 minutes or something) I reserve the right to take more points than this. The objective of this assignment is “provide a terse, well-organized introduction to this library/ies that would help a Python programmer recognize situations when they should reach for this.”    
 * Delivery:  
+  * You may submit your presentation on either YouTube or Panopto. If it’s on YouTube, permissions must be set to public (it can be unlisted; it just has to be possible for anyone who visits the link to see the video). If it’s on Panopto, you can set it to “anyone at my organization with the link can view.” Videos that are not visible to the course staff and students at submission time due to permissions issues will be treated as unsubmitted.  
   * We need to be able to hear you and understand what you’re saying. I’m not grading you on charisma, performance, or bombasm—this is not a public speaking class—but you need to be able to get your message across. I trust the ‘Content’ portion of the rubric to cover this requirement.   
   * Chelsea will assign you a library option and week in which your presentation is due ([see the assignments](../presentations/)). Because this class is designed to have students submit and then *review* these videos in small batches, some students will have more time to prepare than others. To mitigate this, students who present in week 4 will get a \+4 to their presentation score, week 5 \+3, week 6 \+2, week 7 \+0. These points are not capped at full credit for the presentation: if you get a 30/30 on your presentation and also get 3 bonus points, you still keep all 3 bonus points toward your final grade.
 
