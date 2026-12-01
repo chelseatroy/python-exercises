@@ -1,5 +1,5 @@
-// Backend for the intro polls page, the Session 7 Dunder Bingo page, and the
-// Session 8 Lost Updates page in docs/.
+// Backend for the intro polls page, the Session 7 Dunder Bingo page, the Session 8
+// Lost Updates page, and Session 9's activities in docs/.
 // It's a Cloudflare Worker with a D1 database; see the README for setup.
 //
 // Polls, at /:
@@ -33,6 +33,18 @@
 //         counter held just before this write.
 // Taps are rows of (round, mode, time, player, read, before) in race_taps; rows older
 // than three hours are deleted when a new round starts.
+//
+// Session 9's activities, at /s9?a=rows|storage|smells|layers. Each activity has one
+// state row (round, step, the host's JSON data, version) and the players' moves.
+// GET  -> { ok, now, round, step, data, version, moves: [{ p, k, v, t }] }, where p is the
+//         first 8 characters of the player's id and the moves are the current round's.
+// POST -> body {"a", "action": "host", "step", "data"} sets the step and data;
+//         add "reset": true to start a new round with no moves.
+//         body {"a", "action": "move", "player", "kind", "value"} records a move in the
+//         current round, replacing that player's earlier move of the same kind;
+//         "value": null removes it. Responds like GET.
+// Host actions aren't protected, the same as Lost Updates: the pages show their host
+// controls only with ?host on the URL.
 
 const VOTE_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const BINGO_LIFETIME_MS = 60 * 60 * 1000;
@@ -54,6 +66,12 @@ const RACE_ROUND_MS = 30 * 1000;
 const RACE_LEASE_MS = 4000;
 const RACE_LIFETIME_MS = 3 * 60 * 60 * 1000;
 const RACE_CACHE_MS = 1000;
+// Session 9: the activities, how long moves are kept, the most moves one player can make
+// in a round, and how long a cached state row is reused (the pages refresh every second).
+const S9_ACTIVITIES = new Set(["rows", "storage", "smells", "layers"]);
+const S9_LIFETIME_MS = 6 * 60 * 60 * 1000;
+const S9_MAX_MOVES = 120;
+const S9_CACHE_MS = 1000;
 
 export default {
   async fetch(request, env) {
@@ -61,9 +79,15 @@ export default {
     const url = new URL(request.url);
     const bingo = url.pathname === "/bingo";
     const race = url.pathname === "/race";
-    if (url.pathname !== "/" && !bingo && !race) return json({ ok: false, error: "Not found." }, 404);
+    const s9 = url.pathname === "/s9";
+    if (url.pathname !== "/" && !bingo && !race && !s9) return json({ ok: false, error: "Not found." }, 404);
 
     if (request.method === "GET") {
+      if (s9) {
+        const activity = url.searchParams.get("a");
+        if (!S9_ACTIVITIES.has(activity)) return json({ ok: false, error: "Invalid activity." });
+        return json({ ok: true, ...(await readS9(env.DB, activity)) });
+      }
       if (bingo) return json({ ok: true, ...(await cached("bingo", () => readBingo(env.DB))) });
       if (race) return json({ ok: true, ...(await cached("race", () => readRace(env.DB), RACE_CACHE_MS)) });
       return json({ ok: true, counts: await cached("counts", () => readCounts(env.DB)) });
@@ -79,6 +103,7 @@ export default {
     }
     if (!body || typeof body !== "object") return json({ ok: false, error: "Request body isn't JSON." });
     if (race) return racePost(env.DB, body);
+    if (s9) return s9Post(env.DB, body);
     return bingo ? bingoPost(env.DB, body) : votePost(env.DB, body);
   },
 };
@@ -220,6 +245,89 @@ async function readRace(db) {
     now, round: state.round, mode: state.mode, ends: state.ends, counter: state.counter, holder: held,
     rounds: rounds.results, recent: recent.results,
   };
+}
+
+// ---------- Session 9 ----------
+
+async function s9Post(db, body) {
+  const activity = body.a;
+  if (!S9_ACTIVITIES.has(activity)) return json({ ok: false, error: "Invalid activity." });
+  const now = Date.now();
+
+  if (body.action === "host") {
+    const data = JSON.stringify(body.data === undefined ? {} : body.data);
+    if (!Number.isInteger(body.step) || body.step < 0 || body.step > 999 || data.length > 8000) {
+      return json({ ok: false, error: "Invalid host update." });
+    }
+    if (body.reset === true) {
+      await db.batch([
+        db.prepare("DELETE FROM s9_moves WHERE time < ?").bind(now - S9_LIFETIME_MS),
+        db.prepare("UPDATE s9_state SET round = round + 1, step = ?, data = ?, version = version + 1 WHERE activity = ?")
+          .bind(body.step, data, activity),
+      ]);
+    } else {
+      await db.prepare("UPDATE s9_state SET step = ?, data = ?, version = version + 1 WHERE activity = ?")
+        .bind(body.step, data, activity).run();
+    }
+    return json({ ok: true, ...(await readS9(db, activity, true)) });
+  }
+
+  if (body.action === "move") {
+    const player = String(body.player);
+    const kind = String(body.kind);
+    if (!/^[A-Za-z0-9-]{8,40}$/.test(player)) return json({ ok: false, error: "Invalid player." });
+    if (!/^[A-Za-z0-9:|_-]{1,40}$/.test(kind)) return json({ ok: false, error: "Invalid move." });
+    const round = "(SELECT round FROM s9_state WHERE activity = ?)";
+    const bump = db.prepare("UPDATE s9_state SET version = version + 1 WHERE activity = ?").bind(activity);
+    if (body.value === null) {
+      await db.batch([
+        db.prepare(`DELETE FROM s9_moves WHERE activity = ? AND round = ${round} AND player = ? AND kind = ?`)
+          .bind(activity, activity, player, kind),
+        bump,
+      ]);
+    } else {
+      const value = String(body.value);
+      if (value.length > 300) return json({ ok: false, error: "Invalid move." });
+      // A new kind of move only goes in while the player is under the cap; replacing one always does.
+      await db.batch([
+        db.prepare(`INSERT INTO s9_moves (activity, round, player, kind, value, time)
+                    SELECT ?, ${round}, ?, ?, ?, ?
+                    WHERE (SELECT COUNT(*) FROM s9_moves WHERE activity = ? AND round = ${round} AND player = ?) < ?
+                       OR EXISTS (SELECT 1 FROM s9_moves WHERE activity = ? AND round = ${round} AND player = ? AND kind = ?)
+                    ON CONFLICT (activity, round, player, kind) DO UPDATE SET value = excluded.value, time = excluded.time`)
+          .bind(activity, activity, player, kind, value, now,
+                activity, activity, player, S9_MAX_MOVES,
+                activity, activity, player, kind),
+        bump,
+      ]);
+    }
+    return json({ ok: true, ...(await readS9(db, activity, true)) });
+  }
+
+  return json({ ok: false, error: "Invalid action." });
+}
+
+// The state row is re-read at most once a second per Worker instance, and the moves only
+// when the version has changed since the last read, so an idle board reads one row.
+const s9Cache = new Map();
+
+async function readS9(db, activity, fresh = false) {
+  const hit = s9Cache.get(activity);
+  if (!fresh && hit && Date.now() - hit.at < S9_CACHE_MS) return { ...hit.value, now: Date.now() };
+  const state = await db.prepare("SELECT round, step, data, version FROM s9_state WHERE activity = ?").bind(activity).first();
+  let moves;
+  if (hit && hit.value.version === state.version && hit.value.round === state.round) {
+    moves = hit.value.moves;
+  } else {
+    const { results } = await db
+      .prepare("SELECT substr(player, 1, 8) AS p, kind AS k, value AS v, time AS t FROM s9_moves WHERE activity = ? AND round = ? ORDER BY time, rowid")
+      .bind(activity, state.round)
+      .all();
+    moves = results;
+  }
+  const value = { round: state.round, step: state.step, data: JSON.parse(state.data), version: state.version, moves };
+  s9Cache.set(activity, { at: Date.now(), value });
+  return { ...value, now: Date.now() };
 }
 
 // ---------- caching ----------

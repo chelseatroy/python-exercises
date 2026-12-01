@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Be the Storage</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M1 3h14M1 8h14M1 13h14%22 stroke=%22%233B5BDB%22 stroke-width=%222.4%22/%3E%3Cpath d=%22M4 1v14M12 1v14%22 stroke=%22%23D9480F%22 stroke-width=%222.4%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One+SC&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+  /* Layout: the query running now and who it needs, your part (phones), the scoreboard, then the real measurements. */
+  :root {
+    --paper: #F1F2EC; --card: #FFFFFF; --ink: #16181F; --muted: #5C6270; --rule: #D3D6CC;
+    --rows: #3B5BDB; --cols: #D9480F; --ok: #2C7A4B; --need: #F2C14E;
+    --code-bg: #1C1F29; --code-ink: #E9EAF0; --code-muted: #9AA0B2;
+    --display: "Bowlby One SC", "Arial Black", Impact, sans-serif;
+    --body: "IBM Plex Sans", -apple-system, system-ui, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #101217; --card: #181B23; --ink: #ECEDF2; --muted: #9AA0AF; --rule: #2B2F3D;
+      --rows: #7C93F5; --cols: #FF8A4C; --ok: #5CC48A; --need: #D9AA3A;
+      --code-bg: #0A0C11; color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--body); }
+  .page {
+    max-width: 1180px; margin: 0 auto; display: grid; gap: 22px;
+    padding-block: 24px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page > * { min-width: 0; }
+  h1 { font: 400 clamp(2rem, 6vw, 3.2rem)/0.95 var(--display); margin: 0; }
+  h2 { font: 600 0.78rem var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 0; }
+  p { margin: 0; }
+  code { font-family: var(--mono); }
+  .head { display: grid; gap: 10px; }
+  .status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.85rem; color: var(--muted); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule); background: var(--card); border-radius: 999px; padding: 3px 10px; }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .pill.on i { background: var(--ok); }
+  .pill.bad i { background: var(--cols); }
+  .btn { font: 600 0.82rem var(--body); color: var(--ink); background: var(--card); border: 1px solid var(--rule); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.r { border-color: var(--rows); color: var(--rows); }
+  .btn.c { border-color: var(--cols); color: var(--cols); }
+  .btn:focus-visible, .act:focus-visible { outline: 3px solid var(--rows); outline-offset: 2px; }
+  .host { display: grid; gap: 8px; background: var(--card); border: 1px dashed var(--rule); border-radius: 12px; padding: 10px 12px; }
+  .host[hidden] { display: none; }
+  .host .line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.85rem; }
+  .host .line b { min-width: 9.5em; }
+
+  /* the query running now */
+  .run { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  @media (max-width: 820px) { .run { grid-template-columns: minmax(0, 1fr); } }
+  .run[hidden] { display: none; }
+  .q { font: 600 1.25rem/1.3 var(--body); }
+  .layout { display: inline-block; font: 400 0.95rem var(--display); color: #fff; padding: 2px 10px; border-radius: 8px; vertical-align: 2px; margin-right: 6px; }
+  .layout.rows { background: var(--rows); }
+  .layout.columns { background: var(--cols); }
+  .code { background: var(--code-bg); color: var(--code-ink); border-radius: 12px; padding: 12px 16px; display: grid; gap: 6px; min-width: 0; }
+  .code .h { font-size: 0.78rem; color: var(--code-muted); }
+  .code pre { margin: 0; font: 0.86rem/1.6 var(--mono); overflow-x: auto; white-space: pre; }
+  .meter { display: flex; flex-wrap: wrap; gap: 12px; }
+  .stat { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; padding: 10px 14px; display: grid; gap: 2px; min-width: 120px; }
+  .stat b { font: 400 clamp(1.8rem, 6vw, 2.8rem)/1 var(--display); font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 0.82rem; color: var(--muted); }
+  .stat.done b { color: var(--ok); }
+
+  /* everyone: lit if this query needs them, green once they've handed it over */
+  .crowd { display: flex; flex-wrap: wrap; gap: 6px; }
+  .p { font: 600 0.78rem var(--mono); border-radius: 8px; padding: 4px 8px; background: var(--card); border: 2px solid var(--rule); color: var(--muted); }
+  .p.need { border-color: var(--need); background: color-mix(in oklab, var(--need) 30%, var(--card)); color: var(--ink); }
+  .p.did { border-color: var(--ok); background: var(--ok); color: #fff; }
+  .p.me { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
+  .key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.8rem; color: var(--muted); align-items: center; }
+  .key .p { padding: 0 8px; }
+
+  /* your part, on a phone */
+  .you { border: 2px solid var(--ink); border-radius: 16px; background: var(--card); padding: 14px 16px; display: grid; gap: 10px; }
+  .you[hidden] { display: none; }
+  .you .who { font: 400 1.5rem/1 var(--display); }
+  .hold { font: 0.82rem/1.5 var(--mono); background: var(--paper); border-radius: 10px; padding: 8px 10px; overflow-wrap: anywhere; max-height: 9.5em; overflow-y: auto; }
+  .act { font: 600 1.1rem/1.3 var(--body); color: var(--ink); background: var(--need); border: 0; border-radius: 14px; padding: 20px 14px; cursor: pointer; }
+  .act[hidden] { display: none; }
+  .act:disabled { background: var(--ok); color: #fff; cursor: default; }
+  .idle { color: var(--muted); }
+
+  /* the scoreboard: one line per query, rows vs columns */
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+  th { font: 600 0.75rem var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  td.num { font: 600 0.95rem var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bars { display: grid; gap: 3px; min-width: 120px; }
+  .bar { height: 10px; border-radius: 4px; }
+  .bar.rows { background: var(--rows); }
+  .bar.columns { background: var(--cols); }
+  .wrap { overflow-x: auto; }
+
+  .measure { display: grid; gap: 12px; }
+  .measure[hidden] { display: none; }
+  .note { font-size: 0.88rem; color: var(--muted); max-width: 70ch; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="head">
+    <h1>Be the storage</h1>
+    <p>We are the DataFrame. Stored as <b style="color:var(--rows)">rows</b>, each of you holds one row: a dict of name, age, city and revenue. Stored as <b style="color:var(--cols)">columns</b>, four of you each hold one whole column: a list. For each question, count who has to do something.</p>
+    <div class="status">
+      <span class="pill" id="room-pill"><i></i><span id="room-text">Connecting to the class board…</span></span>
+      <span id="count"></span>
+    </div>
+    <div class="host" id="host" hidden></div>
+  </header>
+
+  <section class="you" id="you" hidden aria-live="polite">
+    <h2>You</h2>
+    <p class="who" id="you-who"></p>
+    <p id="you-layout"></p>
+    <div class="hold" id="you-hold"></div>
+    <button class="act" id="act" type="button" hidden></button>
+  </section>
+
+  <section class="run" id="run" hidden aria-live="polite">
+    <div style="display:grid; gap:10px; min-width:0">
+      <p class="q"><span class="layout" id="run-layout"></span><span id="run-q"></span></p>
+      <div class="code"><div class="h" id="run-h"></div><pre id="run-code"></pre></div>
+    </div>
+    <div style="display:grid; gap:10px; align-content:start; min-width:0">
+      <div class="meter">
+        <div class="stat" id="st-need"><b id="need">0</b><span>people this query needs</span></div>
+        <div class="stat" id="st-did"><b id="did">0</b><span>handed over</span></div>
+        <div class="stat" id="st-time"><b id="secs">0.0</b><span>seconds</span></div>
+      </div>
+      <div class="crowd" id="crowd"></div>
+      <div class="key"><span><i class="p need">name</i> needed</span><span><i class="p did">name</i> handed over</span><span><i class="p">name</i> not needed</span></div>
+    </div>
+  </section>
+
+  <section style="display:grid; gap:10px" aria-labelledby="score-h">
+    <h2 id="score-h">Scoreboard</h2>
+    <div class="wrap"><table>
+      <thead><tr><th>Query</th><th>Layout</th><th>People needed</th><th>Seconds</th><th></th></tr></thead>
+      <tbody id="score"><tr><td colspan="5" class="idle">No queries yet.</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="measure" id="measure" hidden aria-labelledby="m-h">
+    <h2 id="m-h">The same thing in Python, at 100,000 rows</h2>
+    <div class="code"><div class="h">rows_vs_columns.py, run on Python 3.14.3</div><pre>N = 100_000
+<span style="color:var(--code-muted)"># names, ages, cities, revenue: four lists of N values, made before measuring</span>
+
+tracemalloc.start()
+rows = [{"name": n, "age": a, "city": c, "revenue": r}
+        for n, a, c, r in zip(names, ages, cities, revenue)]
+print(f"rows:    {tracemalloc.get_traced_memory()[0]:>12,} bytes")
+tracemalloc.stop()
+
+tracemalloc.start()
+columns = {"name": list(names), "age": list(ages),
+           "city": list(cities), "revenue": list(revenue)}
+print(f"columns: {tracemalloc.get_traced_memory()[0]:>12,} bytes")
+tracemalloc.stop()
+
+print("average revenue:", ms('sum(r["revenue"] for r in rows) / N'), "vs",
+      ms('sum(columns["revenue"]) / N'))
+print("row 7:          ", ns("rows[7]"), "vs",
+      ns("{k: v[7] for k, v in columns.items()}"))
+<span style="color:#8BE0A8">rows:      19,197,592 bytes
+columns:    3,200,408 bytes
+average revenue: 2.55 ms vs 0.28 ms
+row 7:           8 ns vs 183 ns</span></pre></div>
+    <p class="note">Neither number counts the names, ages, cities and revenues themselves: both layouts point at the same value objects. The difference is the containers. Rows pay for 100,000 dicts, each with its own table of four keys; columns pay for four lists. Reading one column is about 9 times faster stored as columns, and getting one whole row is about 20 times faster stored as rows.</p>
+  </section>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  // The class board: the same Cloudflare Worker as Lost Updates (backend/ in the repo).
+  // ?board=http://localhost:8787 points the page at a local Worker for rehearsal.
+  const params = new URLSearchParams(location.search);
+  const BASE = params.get("board") || "https://python-exercises-backend.chelseatroy.workers.dev";
+  const ACTIVITY = "storage";
+  const REFRESH_MS = 1000;
+  const KEY = "s9-storage-v1";
+  const HOST = params.has("host");
+  const NAMES = ["Cy", "Dee", "Eli", "Fen", "Gus", "Hal", "Ivy", "Jo", "Kit", "Lu", "Mo", "Nia", "Oz", "Pip", "Quin",
+    "Rex", "Sol", "Tess", "Uma", "Vic", "Wren", "Xan", "Yuri", "Zed", "Abe", "Bea", "Cal", "Dot", "Ed", "Flo",
+    "Gil", "Hana", "Ike", "Jun", "Kai", "Lev", "Max", "Ned", "Ola", "Pat", "Rae", "Sam", "Tam", "Val", "Wes"];
+  const CITIES = ["Chicago", "Austin", "Denver", "Boston"];
+  const COLUMNS = ["name", "age", "city", "revenue"];
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const fmt = (n) => n.toLocaleString("en-US");
+
+  // ---------- who this browser is ----------
+  let me = {};
+  try { me = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { /* storage off */ }
+  if (!me.player) me.player = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+  if (!me.row) me.row = {
+    age: Math.random() < 0.35 ? 8 + Math.floor(Math.random() * 10) : 18 + Math.floor(Math.random() * 63),
+    city: CITIES[Math.floor(Math.random() * CITIES.length)],
+    revenue: 1000 + 100 * Math.floor(Math.random() * 890),
+  };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch (e) { /* fine */ } };
+  save();
+  const short = me.player.slice(0, 8);
+
+  async function call(url, options) {
+    const response = await fetch(url, options);
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    return data;
+  }
+  const post = (body) => call(`${BASE}/s9`, { method: "POST", body: JSON.stringify({ a: ACTIVITY, ...body }) });
+  const setPill = (cls, text) => { $("room-pill").className = `pill ${cls}`; $("room-text").textContent = text; };
+  let board = null, skew = 0, joinedRound = null;
+  const serverNow = () => Date.now() + skew;
+
+  // ---------- the table: everyone in the order they joined ----------
+  function people(b, before = Infinity) {
+    return b.moves.filter((m) => m.k === "join" && m.t < before).map((m, i) => {
+      let row = {};
+      try { row = JSON.parse(m.v); } catch (e) { /* keep {} */ }
+      return { p: m.p, t: m.t, i, name: NAMES[i] || `Row${i}`, age: row.age, city: row.city, revenue: row.revenue };
+    });
+  }
+  // Who holds which column when we're stored as columns: the first four to join, then the fifth for bonus.
+  const holders = (ps) => ({ name: ps[0], age: ps[1], city: ps[2], revenue: ps[3], bonus: ps[4] });
+  const bonusOf = (r) => Math.round(r.revenue * 0.1);
+  const pyDict = (r, bonus) => `{"name": "${r.name}", "age": ${r.age}, "city": "${r.city}", "revenue": ${r.revenue}${bonus ? `, "bonus": ${bonusOf(r)}` : ""}}`;
+
+  // ---------- the queries ----------
+  // need(ps, layout) lists who must act; ask(r, ...) is what a needed phone's button says.
+  const QUERIES = [
+    {
+      q: "What's the average revenue?",
+      code: { rows: `sum(row["revenue"] for row in self._list) / len(self._list)`, columns: `sum(self._columns["revenue"]) / len(self._columns["revenue"])` },
+      h: { rows: "Visit every row dict, pull out one key", columns: "One list already holds every revenue" },
+      need: (ps, layout) => layout === "rows" ? ps : [holders(ps).revenue].filter(Boolean),
+      ask: (r, layout, ps) => layout === "rows" ? `Hand over your revenue: ${fmt(r.revenue)}` : `Hand over the whole revenue list (${ps.length} values)`,
+    },
+    {
+      q: "Show me row 7, every field.",
+      code: { rows: `self._list[7]`, columns: `{name: values[7] for name, values in self._columns.items()}` },
+      h: { rows: "One dict already holds the whole row", columns: "Every column list gives up one value" },
+      need: (ps, layout) => layout === "rows" ? [ps[Math.min(7, ps.length - 1)]].filter(Boolean) : COLUMNS.map((c) => holders(ps)[c]).filter(Boolean),
+      ask: (r, layout, ps) => layout === "rows" ? "You're row 7: hand over all four of your fields" : `Hand over item [7] of your ${COLUMNS.find((c) => holders(ps)[c] === r)} list`,
+    },
+    {
+      q: "Add a bonus column: 10% of revenue.",
+      code: { rows: `for row in self._list:\n    row["bonus"] = round(row["revenue"] * 0.1)`, columns: `self._columns["bonus"] = [round(r * 0.1) for r in self._columns["revenue"]]` },
+      h: { rows: "Every dict gets a new key", columns: "One new list, read from one old list" },
+      need: (ps, layout) => layout === "rows" ? ps : [holders(ps).revenue, holders(ps).bonus].filter(Boolean),
+      ask: (r, layout, ps) => layout === "rows" ? `Write "bonus": ${fmt(bonusOf(r))} into your dict`
+        : r === holders(ps).revenue ? "Read your revenue list out to the new bonus holder" : `Make the new bonus list (${ps.length} values)`,
+    },
+    {
+      q: "Who's 18 or older? (where)",
+      code: { rows: `[row for row in self._list if row["age"] >= 18]`, columns: `keep = [i for i, a in enumerate(self._columns["age"]) if a >= 18]\n{name: [values[i] for i in keep] for name, values in self._columns.items()}` },
+      h: { rows: "Every dict checks itself", columns: "The age list finds the positions; every list copies those" },
+      need: (ps, layout) => layout === "rows" ? ps : COLUMNS.map((c) => holders(ps)[c]).filter(Boolean),
+      ask: (r, layout, ps) => layout === "rows" ? `Check your age (${r.age}): ${r.age >= 18 ? "you're kept" : "you're skipped"}`
+        : r === holders(ps).age ? "Scan the age list and call out the positions 18 and up" : `Copy the kept positions out of your ${COLUMNS.find((c) => holders(ps)[c] === r)} list`,
+    },
+  ];
+
+  // ---------- one run: a query, in one layout, started at a time ----------
+  // A run that never finished stops its clock when the next run starts.
+  function runInfo(b, run) {
+    const runs = b.data.runs || [];
+    const next = runs[runs.indexOf(run) + 1];
+    const ps = people(b, run.at);
+    const needed = QUERIES[run.q].need(ps, run.layout);
+    const taps = new Map(b.moves.filter((m) => m.k === `t${run.id}`).map((m) => [m.p, m.t]));
+    const did = needed.filter((r) => taps.has(r.p));
+    const done = needed.length > 0 && did.length === needed.length;
+    const end = done ? Math.max(...did.map((r) => taps.get(r.p))) : next ? next.at : serverNow();
+    return { ps, needed, taps, did, done, secs: Math.max(0, (end - run.at) / 1000) };
+  }
+
+  // ---------- painting ----------
+  function paintHost(b) {
+    if (!HOST) return;
+    const runs = (b.data.runs || []);
+    const html = QUERIES.map((q, i) => `<div class="line"><b>${esc(q.q)}</b>
+      <button class="btn r" data-q="${i}" data-layout="rows">Run as rows</button>
+      <button class="btn c" data-q="${i}" data-layout="columns">Run as columns</button></div>`).join("") +
+      `<div class="line"><button class="btn" data-measure="1">${b.step === 1 ? "Hide" : "Show"} the 100,000-row measurements</button>
+       <button class="btn" data-reset="1">New round (clears everyone)</button>
+       <span class="idle">${runs.length} runs so far</span></div>`;
+    // Only rebuild when something changed, so a click never lands on a button being replaced.
+    if ($("host").dataset.html !== html) { $("host").innerHTML = html; $("host").dataset.html = html; }
+  }
+
+  function paint() {
+    const b = board;
+    const ps = people(b);
+    $("count").textContent = `${ps.length} ${ps.length === 1 ? "person" : "people"} joined`;
+    paintHost(b);
+    $("measure").hidden = b.step !== 1;
+    const runs = b.data.runs || [];
+    const run = runs.length ? runs[runs.length - 1] : null;
+
+    // the query running now
+    $("run").hidden = !run;
+    let info = null;
+    if (run) {
+      const Q = QUERIES[run.q];
+      info = runInfo(b, run);
+      $("run-layout").textContent = run.layout;
+      $("run-layout").className = `layout ${run.layout}`;
+      $("run-q").textContent = Q.q;
+      $("run-h").textContent = Q.h[run.layout];
+      $("run-code").textContent = Q.code[run.layout];
+      $("need").textContent = info.needed.length;
+      $("did").textContent = info.did.length;
+      $("secs").textContent = info.secs.toFixed(1);
+      $("st-time").classList.toggle("done", info.done);
+      $("st-did").classList.toggle("done", info.done);
+      const need = new Set(info.needed.map((r) => r.p));
+      $("crowd").innerHTML = info.ps.map((r) =>
+        `<span class="p${need.has(r.p) ? (info.taps.has(r.p) ? " did" : " need") : ""}${r.p === short && !HOST ? " me" : ""}">${esc(r.name)}</span>`).join("");
+    }
+
+    // the scoreboard: the latest run of each query in each layout
+    const latest = new Map();
+    runs.forEach((r) => latest.set(`${r.q}:${r.layout}`, r));
+    const most = Math.max(1, ...[...latest.values()].map((r) => runInfo(b, r).needed.length));
+    const lines = [];
+    QUERIES.forEach((Q, qi) => ["rows", "columns"].forEach((layout) => {
+      const r = latest.get(`${qi}:${layout}`);
+      if (!r) return;
+      const ri = runInfo(b, r);
+      lines.push(`<tr><td>${layout === "rows" || !latest.get(`${qi}:rows`) ? esc(Q.q) : ""}</td><td><span class="layout ${layout}">${layout}</span></td>
+        <td class="num">${ri.done ? ri.needed.length : `${ri.did.length} of ${ri.needed.length}`}</td><td class="num">${ri.secs.toFixed(1)}${ri.done ? "" : "+"}</td>
+        <td><div class="bars"><i class="bar ${layout}" style="width:${(100 * ri.needed.length) / most}%"></i></div></td></tr>`);
+    }));
+    $("score").innerHTML = lines.join("") || `<tr><td colspan="5" class="idle">No queries yet.</td></tr>`;
+
+    // you, on a phone
+    const mine = ps.find((r) => r.p === short);
+    $("you").hidden = HOST || !mine;
+    if (mine) {
+      const layout = run ? run.layout : "rows";
+      const H = holders(ps);
+      const col = Object.keys(H).find((c) => H[c] === mine && (c !== "bonus" || (run && run.q === 2 && run.layout === "columns")));
+      $("you-who").textContent = `You are ${mine.name}`;
+      if (layout === "rows") {
+        $("you-layout").innerHTML = `Stored as <b style="color:var(--rows)">rows</b>, you hold one dict:`;
+        $("you-hold").hidden = false;
+        $("you-hold").textContent = pyDict(mine, run && run.q === 2 && info && info.taps.has(mine.p));
+      } else if (col) {
+        const values = col === "bonus" ? ps.map(bonusOf) : ps.map((r) => (col === "name" || col === "city" ? `"${r[col]}"` : r[col]));
+        $("you-layout").innerHTML = `Stored as <b style="color:var(--cols)">columns</b>, you hold the whole <code>${col}</code> list:`;
+        $("you-hold").hidden = false;
+        $("you-hold").textContent = `[${values.join(", ")}]`;
+      } else {
+        $("you-layout").innerHTML = `Stored as <b style="color:var(--cols)">columns</b>, you hold nothing: ${Math.min(4, ps.length)} people hold the whole table.`;
+        $("you-hold").hidden = true;
+      }
+      const needed = run && info.needed.some((r) => r.p === mine.p);
+      $("act").hidden = !needed;
+      if (needed) {
+        const did = info.taps.has(mine.p);
+        $("act").disabled = did;
+        $("act").textContent = did ? "Handed over ✓" : QUERIES[run.q].ask(mine, run.layout, info.ps);
+        $("act").dataset.run = run.id;
+      }
+    }
+  }
+
+  const take = (data) => {
+    skew = data.now - Date.now();
+    board = data;
+    setPill("on", "Live with the class");
+    if (!HOST && joinedRound !== data.round && !data.moves.some((m) => m.k === "join" && m.p === short)) {
+      joinedRound = data.round;
+      post({ action: "move", player: me.player, kind: "join", value: JSON.stringify(me.row) }).then(take, down);
+    }
+    paint();
+  };
+  const down = () => setPill("bad", "Can't reach the class board right now.");
+
+  $("act").addEventListener("click", () => {
+    if ($("act").disabled) return;
+    $("act").disabled = true;
+    post({ action: "move", player: me.player, kind: `t${$("act").dataset.run}`, value: "1" }).then(take, down);
+  });
+  if (HOST) {
+    $("host").hidden = false;
+    $("host").addEventListener("click", (e) => {
+      const t = e.target.closest("button");
+      if (!t || !board) return;
+      const runs = board.data.runs || [];
+      if (t.dataset.q) {
+        const id = runs.length ? runs[runs.length - 1].id + 1 : 1;
+        post({ action: "host", step: board.step, data: { runs: [...runs, { id, q: Number(t.dataset.q), layout: t.dataset.layout, at: serverNow() }].slice(-40) } }).then(take, down);
+      } else if (t.dataset.measure) {
+        post({ action: "host", step: board.step === 1 ? 0 : 1, data: board.data }).then(take, down);
+      } else if (t.dataset.reset && confirm("Start a new round? Everyone's row and every run is cleared, and phones rejoin on their next refresh.")) {
+        post({ action: "host", step: 0, data: {}, reset: true }).then(take, down);
+      }
+    });
+  }
+
+  // ---------- keep the board fresh ----------
+  const refresh = () => call(`${BASE}/s9?a=${ACTIVITY}`, { cache: "no-store" }).then(take, down);
+  let timer = null;
+  const start = () => { if (!timer) { refresh(); timer = setInterval(refresh, REFRESH_MS); } };
+  const stop = () => { clearInterval(timer); timer = null; };
+  document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
+  setInterval(() => { if (board && board.data.runs && board.data.runs.length) paint(); }, 200);
+  start();
+})();
+</script>
+</body>
+</html>

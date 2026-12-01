@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Which Layer?</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221%22 y=%221%22 width=%2214%22 height=%224%22 rx=%221%22 fill=%22%23E64980%22/%3E%3Crect x=%221%22 y=%226%22 width=%2214%22 height=%224%22 rx=%221%22 fill=%22%2312B886%22/%3E%3Crect x=%221%22 y=%2211%22 width=%2214%22 height=%224%22 rx=%221%22 fill=%22%23F59F00%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One+SC&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+  /* Layout: one card from the quarter at a time, three layers to sort it into, and where the room put it. */
+  :root {
+    --paper: #F1F2EC; --card: #FFFFFF; --ink: #16181F; --muted: #5C6270; --rule: #D3D6CC; --ok: #2C7A4B; --bad: #C92A2A;
+    --code: #E64980; --vm: #12B886; --mem: #F59F00;
+    --code-bg: #1C1F29; --code-ink: #E9EAF0;
+    --display: "Bowlby One SC", "Arial Black", Impact, sans-serif;
+    --body: "IBM Plex Sans", -apple-system, system-ui, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #101217; --card: #181B23; --ink: #ECEDF2; --muted: #9AA0AF; --rule: #2B2F3D; --ok: #5CC48A; --bad: #FF6B6B;
+      --code: #FF6FA3; --vm: #38D9A9; --mem: #FFC035; --code-bg: #0A0C11; color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--body); }
+  .page {
+    max-width: 1080px; margin: 0 auto; display: grid; gap: 22px;
+    padding-block: 24px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page > * { min-width: 0; }
+  h1 { font: 400 clamp(2rem, 6vw, 3.2rem)/0.95 var(--display); margin: 0; }
+  p { margin: 0; }
+  code { font-family: var(--mono); }
+  a { color: inherit; }
+  .head { display: grid; gap: 10px; }
+  .status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.85rem; color: var(--muted); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule); background: var(--card); border-radius: 999px; padding: 3px 10px; }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .pill.on i { background: var(--ok); }
+  .pill.bad i { background: var(--bad); }
+  .btn { font: 600 0.85rem var(--body); color: var(--ink); background: var(--card); border: 1px solid var(--rule); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  .btn:hover { border-color: var(--muted); }
+  .btn:focus-visible, .bin:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .host { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .host[hidden] { display: none; }
+  .no { font: 600 0.85rem var(--mono); color: var(--muted); }
+
+  /* the card */
+  .card { background: var(--card); border: 2px solid var(--ink); border-radius: 18px; padding: 18px 20px; display: grid; gap: 12px; }
+  .card .sess { font: 600 0.78rem var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .card .what { font: 600 clamp(1.15rem, 3.2vw, 1.6rem)/1.3 var(--body); text-wrap: balance; }
+  .card pre { margin: 0; background: var(--code-bg); color: var(--code-ink); border-radius: 10px; padding: 12px 14px; font: clamp(0.85rem, 2.4vw, 1.05rem)/1.6 var(--mono); overflow-x: auto; white-space: pre; }
+  .card pre[hidden] { display: none; }
+
+  /* the three layers: tap one on a phone; the room's count grows in each */
+  .bins { display: grid; gap: 10px; }
+  .bin { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; text-align: left; font: 600 1.05rem var(--body); color: var(--ink); background: var(--card); border: 2px solid var(--c); border-radius: 14px; padding: 14px 16px; cursor: pointer; }
+  .bin:disabled { cursor: default; }
+  .bin .fill { position: absolute; inset: 0 auto 0 0; background: color-mix(in oklab, var(--c) 22%, transparent); transition: width 300ms; }
+  .bin > span { position: relative; }
+  .bin .n { font: 400 1.6rem/1 var(--display); color: var(--c); font-variant-numeric: tabular-nums; }
+  .bin.picked { box-shadow: inset 0 0 0 2px var(--c); }
+  .bin.picked .lbl::after { content: "  · your pick"; font-weight: 400; color: var(--muted); font-size: 0.85rem; }
+  .bin.right { background: color-mix(in oklab, var(--c) 14%, var(--card)); }
+  .bin.right .lbl::before { content: "✓ "; }
+  .bin.dim { opacity: 0.55; }
+  .why { font-size: 1rem; max-width: 70ch; }
+  .why[hidden] { display: none; }
+  .tally { font-size: 0.88rem; color: var(--muted); }
+
+  .end { display: grid; gap: 12px; background: var(--card); border: 1px solid var(--rule); border-radius: 18px; padding: 18px 20px; }
+  .end[hidden] { display: none; }
+  .end .big { font: 400 clamp(1.6rem, 5vw, 2.4rem)/1.1 var(--display); }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="head">
+    <h1>Which layer?</h1>
+    <p>Everything we did this quarter lives somewhere: in <b style="color:var(--code)">the code you write</b>, in <b style="color:var(--vm)">the interpreter running it</b>, or in <b style="color:var(--mem)">the memory underneath</b>. Sort each card, then see where the room put it.</p>
+    <div class="status">
+      <span class="pill" id="room-pill"><i></i><span id="room-text">Connecting to the class board…</span></span>
+      <span id="score"></span>
+    </div>
+    <div class="host" id="host" hidden>
+      <button class="btn" type="button" data-go="-1">◀ Back</button>
+      <button class="btn" type="button" id="reveal">Reveal</button>
+      <button class="btn" type="button" data-go="1">Next card ▶</button>
+      <span class="no" id="no"></span>
+      <button class="btn" type="button" id="reset">New round</button>
+    </div>
+  </header>
+
+  <section class="card" id="card" aria-live="polite">
+    <p class="sess" id="sess"></p>
+    <p class="what" id="what"></p>
+    <pre id="snippet"></pre>
+  </section>
+
+  <section class="bins" id="bins" aria-label="The three layers"></section>
+  <p class="tally" id="tally"></p>
+  <p class="why" id="why" hidden></p>
+
+  <section class="end" id="end" hidden>
+    <p class="big" id="end-big"></p>
+    <p>Here's the whole quarter on one map, sorted the same way: <a href="../s9_quarter/s9_quarter.html"><b>What we did this quarter</b></a>.</p>
+  </section>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  // The class board: the same Cloudflare Worker as Lost Updates (backend/ in the repo).
+  // ?board=http://localhost:8787 points the page at a local Worker for rehearsal.
+  const params = new URLSearchParams(location.search);
+  const BASE = params.get("board") || "https://python-exercises-backend.chelseatroy.workers.dev";
+  const ACTIVITY = "layers";
+  const REFRESH_MS = 1000;
+  const KEY = "s9-layers-v1";
+  const HOST = params.has("host");
+  const LAYERS = [
+    { id: "code", name: "The code you write", c: "var(--code)" },
+    { id: "vm", name: "The interpreter running it", c: "var(--vm)" },
+    { id: "mem", name: "The memory underneath", c: "var(--mem)" },
+  ];
+  // Each card's answer is where "What we did this quarter" puts it.
+  const CARDS = [
+    { s: "Session 1", what: "0.1 + 0.2 isn't 0.3.", code: ">>> 0.1 + 0.2\n0.30000000000000004", a: "mem",
+      why: "A float is 64 bits of binary in memory, and 0.1 has no exact binary form, just as 1/3 has no exact decimal one." },
+    { s: "Session 1", what: "Two names for 256 are the same object.", code: ">>> a = 256\n>>> b = 256\n>>> a is b\nTrue", a: "mem",
+      why: "CPython keeps one shared object for each small integer, so both names point at the same spot in memory." },
+    { s: "Session 2", what: "Two keys land in the same slot of a dict's table.", code: "", a: "mem",
+      why: "A dict is a hash table in memory; a collision means probing for another slot, and a full table means resizing it." },
+    { s: "Session 3", what: "A list's append is instant, until suddenly it copies everything.", code: ">>> a = []\n>>> a.append(1)\n>>> sys.getsizeof(a)   # room for 4, holding 1\n88", a: "mem",
+      why: "A list overallocates memory, so most appends fit; when it runs out, it moves to a bigger block. Fast on average." },
+    { s: "Session 3", what: "A parser turns source text into a tree before anything runs.", code: "", a: "vm",
+      why: "Parsing is the interpreter's first job: no line of your code runs until the whole file is a tree." },
+    { s: "Session 4", what: "A decorator that swaps a real function for a fake one during a test.", code: "@mock(\"weather.forecast\", to_return=\"sunny\")\ndef test_picnic(self):\n    ...", a: "code",
+      why: "A decorator is a function you write that takes a function and returns another one. It's all your code." },
+    { s: "Session 6", what: "Python pushes and pops a value stack, one instruction at a time.", code: "LOAD_FAST_BORROW_LOAD_FAST_BORROW 1 (a, b)\nBINARY_OP        0 (+)\nRETURN_VALUE", a: "vm",
+      why: "Bytecode is what the interpreter actually runs: the stack machine underneath every line you write." },
+    { s: "Session 7", what: "| makes a new dict; |= changes the one you have.", code: "merged = settings | {\"debug\": True}\nsettings |= {\"debug\": True}", a: "code",
+      why: "Operators are syntactic sugar for methods you can read and write: __or__ and __ior__." },
+    { s: "Session 8", what: "Four threads each run counter += 1, and some updates vanish.", code: "counter += 1   # LOAD, ADD, STORE", a: "vm",
+      why: "The interpreter can switch threads between any two bytecodes, even with the GIL: read, add, and write aren't one step." },
+    { s: "Session 8", what: "An object is freed the moment nothing refers to it.", code: ">>> sys.getrefcount(row)\n3", a: "mem",
+      why: "Every object carries a reference count in memory. At zero, CPython frees it right away; cycles wait for the garbage collector." },
+    { s: "Session 9", what: "await lets other tasks run while this one waits.", code: "await asyncio.sleep(0.05)", a: "vm",
+      why: "asyncio's event loop decides what runs next, on one thread. That scheduling is the runtime's job, not the OS's." },
+    { s: "Session 9", what: "A with block that puts our DataFrame back if anything fails.", code: "with transaction(df):\n    df[\"bonus\"] = Series(...)", a: "code",
+      why: "A context manager is a class you write with __enter__ and __exit__. The with statement just calls them." },
+    { s: "Session 9", what: "A DataFrame stored as a dict of lists instead of a list of dicts.", code: "{\"age\": [36, 12, ...]}   vs   [{\"age\": 36}, {\"age\": 12}, ...]", a: "mem",
+      why: "Same data, different containers: 100,000 dicts with their own key tables, or four lists. That's a memory layout choice." },
+  ];
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  let me = {};
+  try { me = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { /* storage off */ }
+  if (!me.player) me.player = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(me)); } catch (e) { /* fine */ }
+  const short = me.player.slice(0, 8);
+  if (HOST) $("host").hidden = false;
+
+  async function call(url, options) {
+    const response = await fetch(url, options);
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    return data;
+  }
+  const post = (body) => call(`${BASE}/s9`, { method: "POST", body: JSON.stringify({ a: ACTIVITY, ...body }) });
+  const setPill = (cls, text) => { $("room-pill").className = `pill ${cls}`; $("room-text").textContent = text; };
+  let board = null;
+
+  function paint() {
+    const b = board;
+    const i = Math.min(b.step, CARDS.length);
+    const done = i === CARDS.length;
+    const revealed = done || (b.data.revealed || []).includes(i);
+    $("no").textContent = done ? "done" : `card ${i + 1} of ${CARDS.length}`;
+    $("reveal").disabled = done;
+    $("reveal").textContent = revealed ? "Hide the answer" : "Reveal";
+
+    // my score: cards whose answer has been revealed that I sorted the same way
+    const shown = (b.data.revealed || []).filter((k) => k < CARDS.length);
+    const myVotes = new Map(b.moves.filter((m) => m.p === short).map((m) => [Number(m.k.slice(1)), m.v]));
+    const matched = shown.filter((k) => myVotes.get(k) === CARDS[k].a).length;
+    $("score").textContent = HOST ? `${new Set(b.moves.map((m) => m.p)).size} people sorting` : shown.length ? `You matched the map on ${matched} of ${shown.length}` : "";
+
+    $("card").hidden = done;
+    $("bins").hidden = done;
+    $("end").hidden = !done;
+    if (done) {
+      $("end-big").textContent = HOST ? "That's the quarter." : `You matched the map on ${matched} of ${shown.length}.`;
+      $("tally").textContent = "";
+      $("why").hidden = true;
+      return;
+    }
+    const c = CARDS[i];
+    $("sess").textContent = c.s;
+    $("what").textContent = c.what;
+    $("snippet").hidden = !c.code;
+    $("snippet").textContent = c.code;
+
+    const votes = b.moves.filter((m) => m.k === `c${i}`);
+    const counts = Object.fromEntries(LAYERS.map((l) => [l.id, votes.filter((m) => m.v === l.id).length]));
+    const mine = myVotes.get(i);
+    $("bins").innerHTML = LAYERS.map((l) => {
+      const pct = votes.length ? (100 * counts[l.id]) / votes.length : 0;
+      const cls = ["bin"];
+      if (mine === l.id) cls.push("picked");
+      if (revealed) cls.push(c.a === l.id ? "right" : "dim");
+      return `<button class="${cls.join(" ")}" style="--c:${l.c}" type="button" data-l="${l.id}" ${revealed || HOST ? "disabled" : ""}>
+        <i class="fill" style="width:${revealed ? pct : 0}%"></i><span class="lbl">${l.name}</span><span class="n">${revealed ? counts[l.id] : ""}</span></button>`;
+    }).join("");
+    $("bins").dataset.card = i;
+    $("tally").textContent = revealed ? `${votes.length} sorted this card.` : `${votes.length} sorted so far${mine ? " · you can change your pick until the reveal" : ""}`;
+    $("why").hidden = !revealed;
+    $("why").textContent = c.why;
+  }
+
+  const take = (data) => { board = data; setPill("on", "Live with the class"); paint(); };
+  const down = () => setPill("bad", "Can't reach the class board right now.");
+
+  $("bins").addEventListener("click", (e) => {
+    const btn = e.target.closest(".bin");
+    if (!btn || btn.disabled || HOST) return;
+    post({ action: "move", player: me.player, kind: `c${$("bins").dataset.card}`, value: btn.dataset.l }).then(take, down);
+  });
+  const go = (d) => {
+    if (!board) return;
+    const step = Math.max(0, Math.min(CARDS.length, board.step + d));
+    post({ action: "host", step, data: board.data }).then(take, down);
+  };
+  $("host").addEventListener("click", (e) => { const d = e.target.dataset && e.target.dataset.go; if (d) go(Number(d)); });
+  $("reveal").addEventListener("click", () => {
+    if (!board) return;
+    const set = new Set(board.data.revealed || []);
+    if (set.has(board.step)) set.delete(board.step); else set.add(board.step);
+    post({ action: "host", step: board.step, data: { revealed: [...set] } }).then(take, down);
+  });
+  $("reset").addEventListener("click", () => {
+    if (confirm("Start a new round? Everyone's picks are cleared.")) post({ action: "host", step: 0, data: {}, reset: true }).then(take, down);
+  });
+  if (HOST) document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") go(1);
+    if (e.key === "ArrowLeft") go(-1);
+    if (e.key === " " || e.key === "r") { e.preventDefault(); $("reveal").click(); }
+  });
+
+  const refresh = () => call(`${BASE}/s9?a=${ACTIVITY}`, { cache: "no-store" }).then(take, down);
+  let timer = null;
+  const start = () => { if (!timer) { refresh(); timer = setInterval(refresh, REFRESH_MS); } };
+  const stop = () => { clearInterval(timer); timer = null; };
+  document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
+  start();
+})();
+</script>
+</body>
+</html>
