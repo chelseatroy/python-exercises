@@ -36,26 +36,11 @@ class transaction:
 
 # The same context manager, written as a generator.
 
-
 @contextmanager
-
-
 def transaction_from_generator(df):
-
-
     saved = [dict(row) for row in df._list]
-
-
     try:
-
-
         yield df
-
-
     except Exception:
-
-
         df._list = saved
-
-
         raise
